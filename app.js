@@ -702,24 +702,22 @@
         ? '[Section 21 School Quote] ' + school + ' (' + ref + ')'
         : '[Parent Order] ' + name + ' (' + ref + ')';
 
-      const payload = {
-        access_key: WEB3FORMS_ACCESS_KEY,
-        from_name: 'Mzansi Bright Minds Website',
-        subject: subject,
-        replyto: email,
-        reference: ref,
-        inquiry_type: typeLabel,
-        name: name,
-        phone_whatsapp: phone,
-        email: email,
-        school_or_centre: formMode === 'school' ? school : 'N/A (Parent)',
-        province: formMode === 'school' ? province : 'Not specified',
-        estimated_pack_qty: formMode === 'school' ? qty : 'See Selected Packs',
-        selected_packs: cartPlain,
-        estimated_subtotal_zar: subtotalStr,
-        notes: notes || 'None',
-        botcheck: false
-      };
+      const fd = new FormData();
+      fd.append('access_key', WEB3FORMS_ACCESS_KEY);
+      fd.append('from_name', 'Mzansi Bright Minds Website');
+      fd.append('subject', subject);
+      fd.append('replyto', email);
+      fd.append('reference', ref);
+      fd.append('inquiry_type', typeLabel);
+      fd.append('name', name);
+      fd.append('phone_whatsapp', phone);
+      fd.append('email', email);
+      fd.append('school_or_centre', formMode === 'school' ? school : 'N/A (Parent)');
+      fd.append('province', formMode === 'school' ? province : 'Not specified');
+      fd.append('estimated_pack_qty', formMode === 'school' ? qty : 'See Selected Packs');
+      fd.append('selected_packs', cartPlain);
+      fd.append('estimated_subtotal_zar', subtotalStr);
+      fd.append('message', notes || 'No additional notes');
 
       if (submitBtn) {
         submitBtn.disabled = true;
@@ -727,18 +725,21 @@
       }
 
       let delivered = false;
+      let serverMsg = '';
       try {
         const resp = await fetch('https://api.web3forms.com/submit', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(payload)
+          headers: { 'Accept': 'application/json' },
+          body: fd
         });
         const data = await resp.json();
+        serverMsg = (data && data.message) ? String(data.message) : '';
         if (resp.ok && data && data.success) {
           delivered = true;
         }
       } catch (err) {
         delivered = false;
+        serverMsg = err && err.message ? err.message : 'Network error';
       }
 
       const box = document.getElementById('main-form-success');
@@ -749,7 +750,7 @@
       if (heading) {
         heading.textContent = delivered
           ? '✓ Enkosi, ' + name + '! Your request (' + ref + ') was sent to Mzansi Bright Minds.'
-          : '✓ Reference ' + ref + ' prepared — click "Open in Email App" or copy below to send immediately.';
+          : '⚠ Web3Forms could not send automatically (' + (serverMsg || 'offline') + '). Reference ' + ref + ' is ready — click "Open in Email App" or copy below.';
       }
       if (pre) pre.textContent = lastQuoteText;
       if (mailLink) {
