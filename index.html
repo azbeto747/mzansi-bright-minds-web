@@ -784,12 +784,26 @@
           </div>
           <div class="form-row-2">
             <div class="field">
-              <label for="co-email">Email Address * <span class="field-hint">(Receipt &amp; Tracking)</span></label>
+              <label for="co-email">Email Address * <span class="field-hint">(PDF Invoice &amp; Tracking)</span></label>
               <input id="co-email" type="email" required autocomplete="email" placeholder="lerato@example.co.za" />
             </div>
             <div class="field">
-              <label for="co-cell">SA Cell / WhatsApp * <span class="field-hint">(Courier SMS PIN)</span></label>
+              <label for="co-email-confirm">Confirm Email Address * <span id="email-match-badge" class="email-match-badge"></span></label>
+              <input id="co-email-confirm" type="email" required autocomplete="off" onpaste="return false;" placeholder="Re-type email to confirm" />
+            </div>
+          </div>
+          <div id="email-typo-hint" class="email-typo-hint is-hidden"></div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="co-cell">SA Cellphone * <span class="field-hint">(Courier / Pudo SMS PIN)</span></label>
               <input id="co-cell" type="tel" required autocomplete="tel" placeholder="082 123 4567" />
+            </div>
+            <div class="field">
+              <label for="co-whatsapp">
+                WhatsApp Number <span class="field-hint">(Optional · Updates)</span>
+                <label class="wa-same-check"><input id="co-wa-same" type="checkbox" /> Same as cell</label>
+              </label>
+              <input id="co-whatsapp" type="tel" placeholder="Leave blank for email-only" />
             </div>
           </div>
           <div class="field">
@@ -978,6 +992,7 @@
       <p id="pay-status-msg"></p>
       <div id="pay-status-ref" class="status-ref"></div>
       <div class="status-actions">
+        <a id="pay-status-invoice-btn" href="#" class="btn btn-dark is-hidden" target="_blank" rel="noopener noreferrer">⬇ Download Your Paid Invoice (PDF)</a>
         <a id="pay-status-guide-btn" href="iq-guide/" class="btn btn-primary">Open Free CAPS Guide &amp; Answer Key →</a>
         <button id="pay-status-retry-btn" type="button" class="btn btn-primary is-hidden" onclick="closePaymentStatus(); openCheckoutModal();">Return to Checkout →</button>
         <button type="button" class="btn btn-outline" onclick="closePaymentStatus()">Continue Browsing</button>

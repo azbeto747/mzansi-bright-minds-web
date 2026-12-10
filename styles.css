@@ -2361,3 +2361,45 @@ button {
   gap: 10px;
 }
 
+.email-match-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  margin-left: 6px;
+}
+
+.email-match-badge.is-ok {
+  color: #217332;
+}
+
+.email-match-badge.is-err {
+  color: #B42318;
+}
+
+.email-typo-hint {
+  background: #FFF6E0;
+  border: 1px solid #D98A2B;
+  color: #8A4F0A;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.wa-same-check {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ochre-dark);
+  cursor: pointer;
+}
+
+.wa-same-check input {
+  width: auto !important;
+  margin: 0;
+  cursor: pointer;
+}
+
+

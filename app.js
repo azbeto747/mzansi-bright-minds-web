@@ -987,6 +987,77 @@
     });
   }
 
+  // Live Email Confirmation Match + Common Domain Typo Guard + WhatsApp Same-as-Cell
+  const coEmailEl = document.getElementById('co-email');
+  const coEmailConfirmEl = document.getElementById('co-email-confirm');
+  const emailMatchBadge = document.getElementById('email-match-badge');
+  const emailTypoHint = document.getElementById('email-typo-hint');
+  const coCellEl = document.getElementById('co-cell');
+  const coWaEl = document.getElementById('co-whatsapp');
+  const coWaSameEl = document.getElementById('co-wa-same');
+
+  const COMMON_TYPOS = {
+    'gmial.com': 'gmail.com',
+    'gmai.com': 'gmail.com',
+    'gamil.com': 'gmail.com',
+    'gmail.co.za': 'gmail.com',
+    'yaho.com': 'yahoo.com',
+    'yahoo.co': 'yahoo.com',
+    'outlok.com': 'outlook.com',
+    'hotmial.com': 'hotmail.com',
+    'icoud.com': 'icloud.com'
+  };
+
+  function updateEmailFeedback() {
+    if (!coEmailEl || !coEmailConfirmEl) return;
+    const e1 = coEmailEl.value.trim().toLowerCase();
+    const e2 = coEmailConfirmEl.value.trim().toLowerCase();
+
+    if (emailTypoHint) {
+      const domain = e1.includes('@') ? e1.split('@')[1] : '';
+      if (COMMON_TYPOS[domain]) {
+        emailTypoHint.textContent = '⚠ Did you mean @' + COMMON_TYPOS[domain] + '? Double-check so your PDF invoice reaches you.';
+        emailTypoHint.classList.remove('is-hidden');
+      } else {
+        emailTypoHint.classList.add('is-hidden');
+      }
+    }
+
+    if (emailMatchBadge) {
+      if (!e2) {
+        emailMatchBadge.textContent = '';
+        emailMatchBadge.className = 'email-match-badge';
+      } else if (e1 && e1 === e2) {
+        emailMatchBadge.textContent = '✓ Emails match';
+        emailMatchBadge.className = 'email-match-badge is-ok';
+      } else {
+        emailMatchBadge.textContent = '✕ Does not match';
+        emailMatchBadge.className = 'email-match-badge is-err';
+      }
+    }
+  }
+
+  if (coEmailEl) coEmailEl.addEventListener('input', updateEmailFeedback);
+  if (coEmailConfirmEl) coEmailConfirmEl.addEventListener('input', updateEmailFeedback);
+
+  if (coWaSameEl && coCellEl && coWaEl) {
+    coWaSameEl.addEventListener('change', function () {
+      if (coWaSameEl.checked) {
+        coWaEl.value = coCellEl.value.trim();
+      } else {
+        coWaEl.value = '';
+      }
+    });
+    coCellEl.addEventListener('input', function () {
+      if (coWaSameEl.checked) coWaEl.value = coCellEl.value.trim();
+    });
+    coWaEl.addEventListener('input', function () {
+      if (coWaSameEl.checked && coWaEl.value.trim() !== coCellEl.value.trim()) {
+        coWaSameEl.checked = false;
+      }
+    });
+  }
+
   // Submit checkout -> Cloudflare Worker (/api/payfast/checkout) -> Signed POST to Payfast
   if (checkoutForm) {
     checkoutForm.addEventListener('submit', async function (e) {
@@ -1001,7 +1072,9 @@
       const firstName = (document.getElementById('co-first-name') || {}).value.trim();
       const lastName = (document.getElementById('co-last-name') || {}).value.trim();
       const email = (document.getElementById('co-email') || {}).value.trim();
+      const confirmEmail = (document.getElementById('co-email-confirm') || {}).value.trim();
       const cell = (document.getElementById('co-cell') || {}).value.trim();
+      const whatsapp = (document.getElementById('co-whatsapp') || {}).value.trim();
       const company = (document.getElementById('co-company') || {}).value.trim();
 
       const lockerName = (document.getElementById('co-locker') || {}).value.trim();
@@ -1017,11 +1090,20 @@
         return;
       }
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        showCheckoutError('Please enter a valid email address for your receipt and courier tracking.');
+        showCheckoutError('Please enter a valid email address for your PDF invoice and courier tracking.');
+        return;
+      }
+      if (!confirmEmail || email.toLowerCase() !== confirmEmail.toLowerCase()) {
+        showCheckoutError('Your two email addresses do not match. Please re-type your email carefully so your PDF invoice does not bounce.');
+        if (coEmailConfirmEl) coEmailConfirmEl.focus();
         return;
       }
       if (cell.replace(/\D/g, '').length < 9) {
-        showCheckoutError('Please enter a valid South African cell / WhatsApp number (e.g. 082 123 4567).');
+        showCheckoutError('Please enter a valid South African cellphone number for courier SMS notifications (e.g. 082 123 4567).');
+        return;
+      }
+      if (whatsapp && whatsapp.replace(/\D/g, '').length < 9) {
+        showCheckoutError('Please enter a valid WhatsApp number, or leave the WhatsApp field blank for email-only updates.');
         return;
       }
       if (selectedDelivery === 'pudo' && !lockerName) {
@@ -1054,7 +1136,9 @@
               firstName: firstName,
               lastName: lastName,
               email: email,
+              confirmEmail: confirmEmail,
               cell: cell,
+              whatsapp: whatsapp,
               company: company
             },
             delivery: {
@@ -1082,7 +1166,8 @@
             totalZar: data.totalZar,
             deliveryLabel: data.deliveryLabel,
             deliveryAddress: data.deliveryAddress,
-            email: email
+            email: email,
+            invoiceDownloadUrl: data.invoiceDownloadUrl || ''
           }));
         } catch (err) {
           // Ignore sessionStorage restrictions
@@ -1151,6 +1236,7 @@
     const title = document.getElementById('pay-status-title');
     const msg = document.getElementById('pay-status-msg');
     const refEl = document.getElementById('pay-status-ref');
+    const invoiceBtn = document.getElementById('pay-status-invoice-btn');
     const guideBtn = document.getElementById('pay-status-guide-btn');
     const retryBtn = document.getElementById('pay-status-retry-btn');
 
@@ -1166,12 +1252,20 @@
       if (icon) { icon.textContent = '✓'; icon.classList.remove('is-cancelled'); }
       if (title) title.textContent = 'Enkosi! Payment Received';
       if (msg) {
-        const courierNote = lastOrder && lastOrder.deliveryLabel
-          ? ' Your ' + lastOrder.deliveryLabel + ' dispatch details have been logged and Payfast has emailed your payment receipt.'
-          : ' Payfast has confirmed your order and our Ekurhuleni team will send your courier tracking details shortly.';
-        msg.textContent = 'Thank you for supporting Mzansi Bright Minds!' + courierNote;
+        const emailNote = lastOrder && lastOrder.email
+          ? ' Your PDF Invoice has been emailed to ' + lastOrder.email + ' (and you can also download a copy right below).'
+          : ' Your PDF Invoice has been emailed to you from orders@mzansibrightminds.co.za.';
+        msg.textContent = 'Thank you for supporting Mzansi Bright Minds!' + emailNote;
       }
-      if (refEl) refEl.textContent = ref ? 'Order Ref: ' + ref : 'Confirmed via Payfast';
+      if (refEl) refEl.textContent = ref ? 'Invoice / Order Ref: ' + ref : 'Confirmed via Payfast';
+      if (invoiceBtn) {
+        if (lastOrder && lastOrder.invoiceDownloadUrl) {
+          invoiceBtn.href = lastOrder.invoiceDownloadUrl;
+          invoiceBtn.classList.remove('is-hidden');
+        } else {
+          invoiceBtn.classList.add('is-hidden');
+        }
+      }
       if (guideBtn) guideBtn.classList.remove('is-hidden');
       if (retryBtn) retryBtn.classList.add('is-hidden');
     } else {
@@ -1179,13 +1273,13 @@
       if (title) title.textContent = 'Payment Cancelled';
       if (msg) msg.textContent = 'No money was taken and your cart is still saved. You can return to checkout anytime to choose another Payfast payment method.';
       if (refEl) refEl.textContent = ref ? 'Reference: ' + ref : 'Cart Saved';
+      if (invoiceBtn) invoiceBtn.classList.add('is-hidden');
       if (guideBtn) guideBtn.classList.add('is-hidden');
       if (retryBtn) retryBtn.classList.remove('is-hidden');
     }
 
     if (statusModal) statusModal.classList.remove('is-hidden');
 
-    // Clean ?payment=... from address bar so page refresh doesn't re-trigger modal
     try {
       const cleanUrl = window.location.pathname + window.location.hash;
       history.replaceState(null, '', cleanUrl);
