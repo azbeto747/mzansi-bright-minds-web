@@ -500,7 +500,7 @@ async function handleInvoiceDownload(request, env) {
 // ---------------------------------------------------------------------------
 // Resend Email Helpers (Branded Buyer Invoice + Merchant Dispatch Email)
 // ---------------------------------------------------------------------------
-async function sendResendEmail(apiKey, payload) {
+async function sendResendEmail(apiKey, payload, label) {
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -509,7 +509,13 @@ async function sendResendEmail(apiKey, payload) {
     },
     body: JSON.stringify(payload),
   });
-  return resp.ok;
+  const text = await resp.text();
+  if (!resp.ok) {
+    console.error(`[RESEND ERROR] ${label} HTTP ${resp.status}: ${text}`);
+  } else {
+    console.log(`[RESEND OK] ${label} HTTP ${resp.status}: ${text}`);
+  }
+  return { ok: resp.ok, status: resp.status, text };
 }
 
 function buildBuyerEmailHtml(order) {
@@ -659,13 +665,21 @@ async function sendWhatsAppCloudIfConfigured(env, order) {
 // ---------------------------------------------------------------------------
 async function handleItn(request, env) {
   const rawBody = await request.text();
-  if (!rawBody) return new Response("Empty ITN body", { status: 400 });
+  if (!rawBody) {
+    console.error("[ITN] Empty ITN body");
+    return new Response("Empty ITN body", { status: 400 });
+  }
 
   const creds = getPayfastCredentials(env);
-  if (creds.error) return new Response(creds.error, { status: 500 });
+  if (creds.error) {
+    console.error("[ITN] Creds error:", creds.error);
+    return new Response(creds.error, { status: 500 });
+  }
 
+  // Per Payfast ITN docs: ALL posted fields (INCLUDING empty ones like custom_int1=)
+  // except "signature" MUST be included in exact posted order for ITN verification.
   const data = {};
-  const sigParts = [];
+  const paramParts = [];
   let receivedSignature = "";
 
   for (const segment of rawBody.split("&")) {
@@ -673,39 +687,77 @@ async function handleItn(request, env) {
     const eq = segment.indexOf("=");
     if (eq === -1) continue;
     const key = segment.slice(0, eq);
-    const decodedVal = decodeURIComponent(segment.slice(eq + 1).replace(/\+/g, " "));
+    const rawVal = segment.slice(eq + 1);
+    const decodedVal = decodeURIComponent(rawVal.replace(/\+/g, " "));
     data[key] = decodedVal;
-    if (key === "signature") receivedSignature = decodedVal.toLowerCase();
-    else if (decodedVal !== "") sigParts.push(`${key}=${pfEncode(decodedVal)}`);
+    if (key === "signature") {
+      receivedSignature = decodedVal.toLowerCase();
+    } else {
+      paramParts.push(`${key}=${pfEncode(decodedVal)}`);
+    }
   }
 
+  console.log("[ITN] Received", {
+    mode: creds.mode,
+    ref: data.m_payment_id,
+    pfId: data.pf_payment_id,
+    status: data.payment_status,
+    gross: data.amount_gross,
+    merchant: data.merchant_id,
+  });
+
   if (String(data.merchant_id || "").trim() !== creds.merchantId) {
+    console.error("[ITN] Merchant ID mismatch:", data.merchant_id, "!==", creds.merchantId);
     return new Response("Merchant ID mismatch", { status: 400 });
   }
 
-  const sigString = creds.passphrase
-    ? `${sigParts.join("&")}&passphrase=${pfEncode(creds.passphrase)}`
-    : sigParts.join("&");
-  const expectedSignature = md5(sigString);
-  if (!receivedSignature || !timingSafeEqual(expectedSignature, receivedSignature)) {
+  const pfParamString = paramParts.join("&");
+  const sigWithPass = creds.passphrase
+    ? `${pfParamString}&passphrase=${pfEncode(creds.passphrase)}`
+    : pfParamString;
+  const expectedSignature = md5(sigWithPass);
+  // Also compute non-empty variant as safety check in case Payfast omits blanks on a specific flow
+  const nonEmptyParamString = paramParts.filter((p) => !p.endsWith("=")).join("&");
+  const expectedNonEmpty = md5(
+    creds.passphrase ? `${nonEmptyParamString}&passphrase=${pfEncode(creds.passphrase)}` : nonEmptyParamString
+  );
+
+  const sigValid =
+    Boolean(receivedSignature) &&
+    (timingSafeEqual(expectedSignature, receivedSignature) ||
+      timingSafeEqual(expectedNonEmpty, receivedSignature));
+
+  if (!sigValid) {
+    console.error("[ITN] Invalid signature", { receivedSignature, expectedSignature, expectedNonEmpty });
     return new Response("Invalid signature", { status: 400 });
   }
 
+  // Server-to-server validation back to Payfast using pfParamString (without signature/passphrase)
   let pfValid = false;
+  let valText = "";
   try {
     const valResp = await fetch(creds.validateUrl, {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: rawBody,
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        "user-agent": "MzansiBrightMinds-CloudflareWorker/1.0",
+      },
+      body: pfParamString,
     });
-    pfValid = valResp.ok && (await valResp.text()).trim() === "VALID";
-  } catch {
+    valText = (await valResp.text()).trim();
+    pfValid = valResp.ok && valText === "VALID";
+    console.log("[ITN] Payfast server validate:", valResp.status, valText);
+  } catch (err) {
+    console.error("[ITN] Payfast validate fetch error:", String(err));
     pfValid = false;
   }
-  if (!pfValid) return new Response("Payfast validation failed", { status: 400 });
+
+  if (!pfValid) {
+    console.error("[ITN] Payfast validation failed:", valText);
+    return new Response("Payfast validation failed", { status: 400 });
+  }
 
   if (String(data.payment_status || "").toUpperCase() === "COMPLETE") {
-    // Reconstruct structured order details from Payfast custom_str1..5
     const [cMethod, cFeeStr, cLabel] = String(data.custom_str1 || "").split("|");
     const shippingZar = Number.isFinite(Number(cFeeStr)) ? Number(cFeeStr) : 0;
     const courierLabel = cLabel || (cMethod === "fastway" ? "Fastway Couriers Door-to-Door" : "Pudo Locker-to-Locker");
@@ -714,7 +766,6 @@ async function handleItn(request, env) {
     const grossZar = Number(data.amount_gross || 0);
     const subtotalZar = parsedSkus.items.length ? parsedSkus.subtotal : Math.max(0, grossZar - shippingZar);
 
-    // Parse CELL=...|WA=...|NOTE=...
     let buyerCell = "";
     let buyerWhatsAppIntl = "";
     let deliveryNotes = "";
@@ -753,46 +804,57 @@ async function handleItn(request, env) {
     const resendKey = (env.RESEND_API_KEY || "").trim();
     const modeTag = creds.mode === "sandbox" ? "[SANDBOX TEST] " : "";
 
+    let merchantNotified = false;
+
     if (resendKey) {
       const fromAddress = (env.RESEND_FROM || `Mzansi Bright Minds <${ordersEmail}>`).trim();
       const attachment = [{ filename: pdf.filename, content: pdf.base64 }];
 
-      // 1. Send branded PDF Invoice & Confirmation to Buyer
       if (order.buyerEmail) {
         try {
-          await sendResendEmail(resendKey, {
-            from: fromAddress,
-            to: [order.buyerEmail],
-            reply_to: ordersEmail,
-            subject: `${modeTag}Order Confirmed & Invoice (${order.reference}) — Mzansi Bright Minds`,
-            html: buildBuyerEmailHtml(order),
-            attachments: attachment,
-          });
-        } catch {
-          // Non-blocking
+          await sendResendEmail(
+            resendKey,
+            {
+              from: fromAddress,
+              to: [order.buyerEmail],
+              reply_to: ordersEmail,
+              subject: `${modeTag}Order Confirmed & Invoice (${order.reference}) — Mzansi Bright Minds`,
+              html: buildBuyerEmailHtml(order),
+              attachments: attachment,
+            },
+            "buyer"
+          );
+        } catch (err) {
+          console.error("[RESEND] Buyer exception:", String(err));
         }
       }
 
-      // 2. Send Dispatch Slip + PDF Invoice + optional 1-click WhatsApp links to Merchant
       try {
-        await sendResendEmail(resendKey, {
-          from: fromAddress,
-          to: [ordersEmail],
-          reply_to: order.buyerEmail || ordersEmail,
-          subject: `${modeTag}[PAID ORDER — DISPATCH] ${order.reference} — R${order.totalZar.toFixed(2)} (${order.buyerName})`,
-          html: buildMerchantDispatchHtml(order, creds.mode, {
-            pfPaymentId: data.pf_payment_id || "",
-            gross: data.amount_gross || order.totalZar.toFixed(2),
-            fee: data.amount_fee || "0.00",
-            net: data.amount_net || order.totalZar.toFixed(2),
-          }),
-          attachments: attachment,
-        });
-      } catch {
-        // Non-blocking
+        const mRes = await sendResendEmail(
+          resendKey,
+          {
+            from: fromAddress,
+            to: [ordersEmail],
+            reply_to: order.buyerEmail || ordersEmail,
+            subject: `${modeTag}[PAID ORDER — DISPATCH] ${order.reference} — R${order.totalZar.toFixed(2)} (${order.buyerName})`,
+            html: buildMerchantDispatchHtml(order, creds.mode, {
+              pfPaymentId: data.pf_payment_id || "",
+              gross: data.amount_gross || order.totalZar.toFixed(2),
+              fee: data.amount_fee || "0.00",
+              net: data.amount_net || order.totalZar.toFixed(2),
+            }),
+            attachments: attachment,
+          },
+          "merchant"
+        );
+        merchantNotified = mRes.ok;
+      } catch (err) {
+        console.error("[RESEND] Merchant exception:", String(err));
       }
-    } else {
-      // Fallback via Web3Forms before Resend API key is configured
+    }
+
+    // Automatic Web3Forms safety fallback if Resend is not set OR if Resend returned an error (e.g. DNS still verifying)
+    if (!merchantNotified) {
       const web3Key = (env.WEB3FORMS_ACCESS_KEY || DEFAULT_WEB3FORMS_KEY).trim();
       const fd = new FormData();
       fd.append("access_key", web3Key);
@@ -810,13 +872,13 @@ async function handleItn(request, env) {
       fd.append("delivery_address", order.deliveryAddress);
       fd.append("items", data.item_description || data.custom_str3 || "");
       try {
-        await fetch("https://api.web3forms.com/submit", { method: "POST", headers: { Accept: "application/json" }, body: fd });
-      } catch {
-        // Non-blocking
+        const wRes = await fetch("https://api.web3forms.com/submit", { method: "POST", headers: { Accept: "application/json" }, body: fd });
+        console.log("[WEB3FORMS FALLBACK]", wRes.status);
+      } catch (err) {
+        console.error("[WEB3FORMS FALLBACK ERR]", String(err));
       }
     }
 
-    // 3. Optional Meta WhatsApp Cloud API (only fires if buyer provided WhatsApp AND secrets configured)
     await sendWhatsAppCloudIfConfigured(env, order);
   }
 
