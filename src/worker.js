@@ -58,9 +58,9 @@ const ALLOWED_PAYMENT_METHODS = new Set([
 ]);
 
 const SANDBOX_DEFAULTS = {
-  merchantId: "10000100",
-  merchantKey: "46f0cd694581a",
-  passphrase: "jt7NOE43FZPn",
+  merchantId: "10004002",
+  merchantKey: "q1cd2rdny4a53",
+  passphrase: "payfast",
 };
 
 const DEFAULT_WEB3FORMS_KEY = "56b9c1de-46ec-437d-9ea3-ab7be4b21724";
@@ -208,11 +208,11 @@ function getPayfastCredentials(env) {
   }
   return {
     mode: "sandbox",
-    merchantId: (env.PAYFAST_MERCHANT_ID || SANDBOX_DEFAULTS.merchantId).trim(),
-    merchantKey: (env.PAYFAST_MERCHANT_KEY || SANDBOX_DEFAULTS.merchantKey).trim(),
+    merchantId: (env.PAYFAST_SANDBOX_MERCHANT_ID || SANDBOX_DEFAULTS.merchantId).trim(),
+    merchantKey: (env.PAYFAST_SANDBOX_MERCHANT_KEY || SANDBOX_DEFAULTS.merchantKey).trim(),
     passphrase:
-      env.PAYFAST_PASSPHRASE !== undefined
-        ? String(env.PAYFAST_PASSPHRASE).trim()
+      env.PAYFAST_SANDBOX_PASSPHRASE !== undefined
+        ? String(env.PAYFAST_SANDBOX_PASSPHRASE).trim()
         : SANDBOX_DEFAULTS.passphrase,
     processUrl: "https://sandbox.payfast.co.za/eng/process",
     validateUrl: "https://sandbox.payfast.co.za/eng/query/validate",
@@ -680,6 +680,7 @@ async function handleItn(request, env) {
   // except "signature" MUST be included in exact posted order for ITN verification.
   const data = {};
   const paramParts = [];
+  const rawParamParts = [];
   let receivedSignature = "";
 
   for (const segment of rawBody.split("&")) {
@@ -694,6 +695,7 @@ async function handleItn(request, env) {
       receivedSignature = decodedVal.toLowerCase();
     } else {
       paramParts.push(`${key}=${pfEncode(decodedVal)}`);
+      rawParamParts.push(`${key}=${rawVal}`);
     }
   }
 
@@ -712,23 +714,27 @@ async function handleItn(request, env) {
   }
 
   const pfParamString = paramParts.join("&");
-  const sigWithPass = creds.passphrase
-    ? `${pfParamString}&passphrase=${pfEncode(creds.passphrase)}`
-    : pfParamString;
-  const expectedSignature = md5(sigWithPass);
+  const rawParamString = rawParamParts.join("&");
+  const passSuffix = creds.passphrase ? `&passphrase=${pfEncode(creds.passphrase)}` : "";
+  const expectedSignature = md5(`${pfParamString}${passSuffix}`);
+  const expectedRawSignature = md5(`${rawParamString}${passSuffix}`);
   // Also compute non-empty variant as safety check in case Payfast omits blanks on a specific flow
   const nonEmptyParamString = paramParts.filter((p) => !p.endsWith("=")).join("&");
-  const expectedNonEmpty = md5(
-    creds.passphrase ? `${nonEmptyParamString}&passphrase=${pfEncode(creds.passphrase)}` : nonEmptyParamString
-  );
+  const expectedNonEmpty = md5(`${nonEmptyParamString}${passSuffix}`);
 
   const sigValid =
     Boolean(receivedSignature) &&
     (timingSafeEqual(expectedSignature, receivedSignature) ||
+      timingSafeEqual(expectedRawSignature, receivedSignature) ||
       timingSafeEqual(expectedNonEmpty, receivedSignature));
 
   if (!sigValid) {
-    console.error("[ITN] Invalid signature", { receivedSignature, expectedSignature, expectedNonEmpty });
+    console.error("[ITN] Invalid signature", {
+      receivedSignature,
+      expectedSignature,
+      expectedRawSignature,
+      expectedNonEmpty,
+    });
     return new Response("Invalid signature", { status: 400 });
   }
 
