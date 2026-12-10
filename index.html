@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mzansi Bright Minds | Savanna Ochre — Mzansi IQ Focus &amp; Pen Control</title>
   <meta name="description" content="Savanna Ochre Mzansi IQ Focus &amp; Pen Control: 31 reusable wipe-clean IQ sheets (32 pages / 16 double-sided A4 cards) aligned to South African CAPS Grades R–3. Designed by Mzansi Bright Minds (Pty) Ltd." />
+  <link rel="icon" type="image/png" href="assets/brand/Mzansi_Bright_Minds_Circular_Badge_512x512.png" />
+  <meta property="og:title" content="Mzansi Bright Minds | Savanna Ochre — Wipe-Clean Mzansi IQ Kits" />
+  <meta property="og:description" content="32 wipe-clean pages of Big 5 ciphers, grid logic, geometry &amp; two-handed tracing for ages 4–8+ (CAPS Grades R–3). Home Kits R249 · School Packs from R2,190." />
+  <meta property="og:image" content="https://www.mzansibrightminds.co.za/assets/brand/launch_pack/10_X_Launch_Card_1600x900.png" />
+  <meta property="og:url" content="https://www.mzansibrightminds.co.za/" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,11 +30,8 @@
     <div class="container">
       <div class="header-row">
         <button type="button" class="brand-btn" onclick="switchTab('home')" aria-label="Mzansi Bright Minds Home">
-          <div class="brand-mark">
-            <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <circle cx="16" cy="16" r="6" fill="#F4C430" stroke="currentColor" stroke-width="2.2"/>
-              <path d="M16 3V7M16 25V29M3 16H7M25 16H29M6.8 6.8L9.6 9.6M22.4 22.4L25.2 25.2M25.2 6.8L22.4 9.6M9.6 22.4L6.8 25.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
+          <div class="brand-mark brand-mark-img">
+            <img src="assets/brand/Mzansi_Bright_Minds_Circular_Badge_512x512.png" alt="Mzansi Bright Minds Badge" width="42" height="42" />
           </div>
           <div>
             <span class="brand-name">Mzansi Bright Minds</span>
@@ -43,11 +47,11 @@
           <button type="button" role="tab" data-main-tab="contact" onclick="switchTab('contact')" class="main-tab-btn">Order &amp; Contact</button>
         </nav>
 
-        <button id="open-drawer-btn" type="button" class="drawer-trigger" aria-label="Open Quote and Order Drawer">
+        <button id="open-drawer-btn" type="button" class="drawer-trigger" aria-label="Open Cart and Payfast Checkout">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
           </svg>
-          <span class="drawer-label">Quote / Order</span>
+          <span class="drawer-label">Cart &amp; Pay</span>
           <span id="cart-badge" class="cart-badge">0</span>
         </button>
       </div>
@@ -400,7 +404,7 @@
               </ul>
             </div>
             <button type="button" class="btn btn-dark btn-full" onclick="addToCart('home_kit')">
-              Add to Quote / Order
+              Add to Cart
             </button>
           </div>
 
@@ -424,7 +428,7 @@
               </ul>
             </div>
             <button type="button" class="btn btn-primary btn-full" onclick="addToCart('classroom_pack')">
-              Add to Quote / Order
+              Add to Cart
             </button>
           </div>
 
@@ -446,7 +450,7 @@
               </ul>
             </div>
             <button type="button" class="btn btn-dark btn-full" onclick="addToCart('grade_bundle')">
-              Add to Quote / Order
+              Add to Cart
             </button>
           </div>
         </div>
@@ -711,16 +715,21 @@
   </footer>
 
   <!-- ======================================================================
-       PERSISTENT SLIDE-OVER QUOTE / ORDER DRAWER
+       PERSISTENT SLIDE-OVER SHOPPING CART & PAYFAST CHECKOUT DRAWER
   ======================================================================= -->
   <div id="drawer-backdrop" class="backdrop is-hidden" aria-hidden="true"></div>
-  <aside id="quote-drawer" class="quote-drawer" aria-label="Quote and Order Drawer">
+  <aside id="quote-drawer" class="quote-drawer" aria-label="Shopping Cart Drawer">
     <div class="drawer-head">
       <div>
-        <h3>Quote / Order Drawer</h3>
+        <h3>Your Cart</h3>
         <p>Savanna Ochre · Mzansi IQ Kits</p>
       </div>
       <button id="close-drawer-btn" type="button" class="icon-close" aria-label="Close drawer">✕</button>
+    </div>
+
+    <div id="free-ship-banner" class="free-ship-banner">
+      <div id="free-ship-text" class="free-ship-text">Add <strong>R1,000</strong> for <strong>FREE</strong> Pudo or Fastway shipping!</div>
+      <div class="free-ship-track"><div id="free-ship-fill" class="free-ship-fill" style="width:0%"></div></div>
     </div>
 
     <div id="drawer-items" class="drawer-body">
@@ -729,14 +738,252 @@
 
     <div class="drawer-foot">
       <div class="subtotal-row">
-        <span style="font-size:0.88rem;font-weight:700;color:var(--ink-muted);">Estimated Subtotal (ZAR)</span>
+        <span style="font-size:0.88rem;font-weight:700;color:var(--ink-muted);">Items Subtotal (ZAR)</span>
         <span id="drawer-subtotal" class="subtotal-val">R0</span>
       </div>
-      <button type="button" class="btn btn-primary btn-full" onclick="proceedToQuoteForm()">
-        Proceed to Quote / Order Form →
+      <p class="drawer-ship-hint">Pudo Locker R60 · Fastway Door-to-Door R99 · <strong>FREE on R1,000+</strong></p>
+      <button id="drawer-payfast-btn" type="button" class="btn btn-primary btn-full" onclick="openCheckoutModal()">
+        🔒 Checkout &amp; Pay with Payfast →
+      </button>
+      <button type="button" class="btn btn-outline btn-full btn-sm" style="margin-top:8px;" onclick="proceedToQuoteForm()">
+        Need a Section 21 / CSD School Quote First?
       </button>
     </div>
   </aside>
+
+  <!-- ======================================================================
+       PAYFAST SECURE CHECKOUT MODAL (CONTACT + FASTWAY / PUDO + PAYMENT METHOD)
+  ======================================================================= -->
+  <div id="checkout-modal" class="checkout-overlay is-hidden" onclick="if(event.target===this) closeCheckoutModal()" role="dialog" aria-modal="true" aria-labelledby="checkout-modal-title">
+    <div class="checkout-dialog">
+      <div class="checkout-head">
+        <div>
+          <span class="checkout-eyebrow">🔒 Secure South African Checkout · Powered by Payfast</span>
+          <h3 id="checkout-modal-title">Complete Your Order</h3>
+        </div>
+        <button type="button" class="icon-close" onclick="closeCheckoutModal()" aria-label="Close checkout">✕</button>
+      </div>
+
+      <div id="sandbox-notice" class="sandbox-notice is-hidden">
+        <strong>Payfast Sandbox Test Mode Active:</strong> No real money will be charged while testing. Flip <code>PAYFAST_MODE</code> to <code>live</code> in Cloudflare to accept live payments.
+      </div>
+
+      <form id="payfast-checkout-form" class="checkout-body" novalidate>
+        <!-- STEP 1: BUYER CONTACT DETAILS -->
+        <div class="co-section">
+          <div class="co-step-head"><span class="co-step-num">1</span><h4>Buyer Contact Details</h4></div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="co-first-name">First Name *</label>
+              <input id="co-first-name" type="text" required autocomplete="given-name" placeholder="e.g. Lerato" />
+            </div>
+            <div class="field">
+              <label for="co-last-name">Last Name *</label>
+              <input id="co-last-name" type="text" required autocomplete="family-name" placeholder="e.g. Mokoena" />
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="co-email">Email Address * <span class="field-hint">(Receipt &amp; Tracking)</span></label>
+              <input id="co-email" type="email" required autocomplete="email" placeholder="lerato@example.co.za" />
+            </div>
+            <div class="field">
+              <label for="co-cell">SA Cell / WhatsApp * <span class="field-hint">(Courier SMS PIN)</span></label>
+              <input id="co-cell" type="tel" required autocomplete="tel" placeholder="082 123 4567" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="co-company">School / Company Name <span class="field-hint">(Optional)</span></label>
+            <input id="co-company" type="text" autocomplete="organization" placeholder="Leave blank for home delivery" />
+          </div>
+        </div>
+
+        <!-- STEP 2: DELIVERY METHOD (PUDO vs FASTWAY) -->
+        <div class="co-section">
+          <div class="co-step-head"><span class="co-step-num">2</span><h4>Delivery Method &amp; Address (South Africa)</h4></div>
+          <div class="courier-grid" role="radiogroup" aria-label="Choose South African courier">
+            <label class="courier-card is-selected" data-courier="pudo">
+              <input type="radio" name="delivery_method" value="pudo" checked onchange="setDeliveryMethod('pudo')" />
+              <div class="courier-top">
+                <strong>📦 Pudo Locker-to-Locker</strong>
+                <span id="pudo-fee-badge" class="courier-price">R60</span>
+              </div>
+              <p>Collect 24/7 from your nearest Pudo smart locker via SMS PIN (1–4 business days).</p>
+            </label>
+
+            <label class="courier-card" data-courier="fastway">
+              <input type="radio" name="delivery_method" value="fastway" onchange="setDeliveryMethod('fastway')" />
+              <div class="courier-top">
+                <strong>🚚 Fastway Door-to-Door</strong>
+                <span id="fastway-fee-badge" class="courier-price">R99</span>
+              </div>
+              <p>Tracked courier delivery straight to your home, office, or school reception.</p>
+            </label>
+          </div>
+
+          <!-- Pudo Locker Fields -->
+          <div id="pudo-fields" class="delivery-fields">
+            <div class="field">
+              <label for="co-locker">
+                Preferred Pudo Locker Name / Mall *
+                <a class="locker-finder-link" href="https://www.pudo.co.za/where-to-find-us.php" target="_blank" rel="noopener noreferrer">Find nearest locker ↗</a>
+              </label>
+              <input id="co-locker" type="text" placeholder="e.g. Alberton City Shopping Centre Locker / Sasol New Redruth" />
+            </div>
+          </div>
+
+          <!-- Fastway Door-to-Door Fields -->
+          <div id="fastway-fields" class="delivery-fields is-hidden">
+            <div class="field">
+              <label for="co-street">Street Address &amp; Complex / Unit Number *</label>
+              <input id="co-street" type="text" autocomplete="street-address" placeholder="e.g. 42 Voortrekker Rd, Unit 4, Savanna Estate" />
+            </div>
+          </div>
+
+          <!-- Shared SA Location Fields -->
+          <div class="form-row-2">
+            <div class="field">
+              <label for="co-suburb">Suburb <span id="suburb-req-label" class="field-hint">(Optional for Pudo)</span></label>
+              <input id="co-suburb" type="text" placeholder="e.g. New Redruth / Sandton" />
+            </div>
+            <div class="field">
+              <label for="co-city">City / Town *</label>
+              <input id="co-city" type="text" required autocomplete="address-level2" placeholder="e.g. Alberton / Johannesburg" />
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="co-province">Province *</label>
+              <select id="co-province" required>
+                <option value="">Select Province...</option>
+                <option value="Gauteng">Gauteng</option>
+                <option value="Western Cape">Western Cape</option>
+                <option value="KwaZulu-Natal">KwaZulu-Natal</option>
+                <option value="Eastern Cape">Eastern Cape</option>
+                <option value="Free State">Free State</option>
+                <option value="Limpopo">Limpopo</option>
+                <option value="Mpumalanga">Mpumalanga</option>
+                <option value="North West">North West</option>
+                <option value="Northern Cape">Northern Cape</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="co-postal">Postal Code *</label>
+              <input id="co-postal" type="text" required autocomplete="postal-code" maxlength="6" placeholder="e.g. 1449" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="co-instructions">Delivery Instructions / Gate Code <span class="field-hint">(Optional)</span></label>
+            <input id="co-instructions" type="text" placeholder="e.g. Leave at school reception / Call at gate" />
+          </div>
+        </div>
+
+        <!-- STEP 3: PAYMENT METHOD SELECTION (PAYFAST SA) -->
+        <div class="co-section">
+          <div class="co-step-head"><span class="co-step-num">3</span><h4>Select Payment Method (Payfast)</h4></div>
+          <p class="co-helper">Pick a specific method below, or keep <strong>All Payfast Methods</strong> to choose on Payfast’s secure payment screen.</p>
+          <div class="pm-grid" id="pm-grid" role="radiogroup" aria-label="Payment method">
+            <label class="pm-tile is-selected">
+              <input type="radio" name="payment_method" value="" checked />
+              <strong>✨ All Methods</strong>
+              <span>Choose on Payfast</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="ef" />
+              <strong>🏦 Instant EFT</strong>
+              <span>All SA Banks</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="cc" />
+              <strong>💳 Credit Card</strong>
+              <span>Visa · Mastercard</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="dc" />
+              <strong>💳 Debit Card</strong>
+              <span>Cheque / Debit</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="cp" />
+              <strong>📱 Capitec Pay</strong>
+              <span>Approve in App</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="ss" />
+              <strong>📷 SnapScan</strong>
+              <span>Scan QR Code</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="zp" />
+              <strong>⚡ Zapper</strong>
+              <span>Scan QR Code</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="ap" />
+              <strong>🍎 Apple Pay</strong>
+              <span>Tap &amp; Pay</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="sp" />
+              <strong>📲 Samsung Pay</strong>
+              <span>Mobile Wallet</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="gp" />
+              <strong>🔵 Google Pay</strong>
+              <span>Express Wallet</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="pf" />
+              <strong>🗓 Payflex</strong>
+              <span>4× Interest-Free</span>
+            </label>
+            <label class="pm-tile">
+              <input type="radio" name="payment_method" value="mc" />
+              <strong>🧾 Mobicred</strong>
+              <span>Monthly Credit</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- LIVE ORDER SUMMARY & SUBMIT -->
+        <div class="co-summary">
+          <div id="co-items-list" class="co-items-list"></div>
+          <div class="co-totals">
+            <div class="co-row"><span>Items Subtotal</span><strong id="co-subtotal">R0.00</strong></div>
+            <div class="co-row"><span id="co-ship-label">Pudo Locker-to-Locker</span><strong id="co-shipping">R60.00</strong></div>
+            <div class="co-row co-grand"><span>Total to Pay (ZAR)</span><strong id="co-total">R0.00</strong></div>
+          </div>
+        </div>
+
+        <div id="checkout-error" class="checkout-error is-hidden" role="alert"></div>
+
+        <button id="payfast-submit-btn" type="submit" class="btn btn-primary btn-full co-pay-btn">
+          🔒 Pay R0.00 Securely via Payfast →
+        </button>
+        <p class="co-trust-note">
+          256-bit SSL encrypted · PCI-DSS Level 1 certified Payfast South Africa gateway · Your card or banking details are never stored on our site.
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       PAYMENT RETURN STATUS MODAL (SUCCESS / CANCELLED)
+  ======================================================================= -->
+  <div id="payment-status-modal" class="checkout-overlay is-hidden" onclick="if(event.target===this) closePaymentStatus()" role="dialog" aria-modal="true" aria-labelledby="pay-status-title">
+    <div class="status-dialog">
+      <div id="pay-status-icon" class="status-icon">✓</div>
+      <h3 id="pay-status-title">Payment Received!</h3>
+      <p id="pay-status-msg"></p>
+      <div id="pay-status-ref" class="status-ref"></div>
+      <div class="status-actions">
+        <a id="pay-status-guide-btn" href="iq-guide/" class="btn btn-primary">Open Free CAPS Guide &amp; Answer Key →</a>
+        <button id="pay-status-retry-btn" type="button" class="btn btn-primary is-hidden" onclick="closePaymentStatus(); openCheckoutModal();">Return to Checkout →</button>
+        <button type="button" class="btn btn-outline" onclick="closePaymentStatus()">Continue Browsing</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ======================================================================
        FULLSCREEN ARTWORK LIGHTBOX

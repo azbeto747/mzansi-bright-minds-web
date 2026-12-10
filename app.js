@@ -438,12 +438,49 @@
     grade_bundle: { id: 'grade_bundle', name: 'Grade Bundle (30 Learners)', price: 6150, note: '3 × 10-Learner Packs + 24 spare markers + Section 21 quote pack' }
   };
 
+  const CART_STORAGE_KEY = 'mbm_cart_v1';
+  const SHIPPING_RATES = { pudo: 60, fastway: 99, freeThreshold: 1000 };
   const cart = {};
+
+  function loadCartFromStorage() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) || '{}');
+      if (saved && typeof saved === 'object') {
+        Object.keys(saved).forEach(function (k) {
+          const qty = parseInt(saved[k], 10);
+          if (catalog[k] && qty > 0) cart[k] = qty;
+        });
+      }
+    } catch (e) {
+      // Ignore storage errors in private browsing
+    }
+  }
+
+  function saveCartToStorage() {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch (e) {
+      // Ignore storage errors
+    }
+  }
+
+  function clearCart() {
+    Object.keys(cart).forEach(function (k) { delete cart[k]; });
+    saveCartToStorage();
+    renderCart();
+  }
+
+  loadCartFromStorage();
+
   const drawer = document.getElementById('quote-drawer');
   const backdrop = document.getElementById('drawer-backdrop');
 
   function formatZAR(val) {
     return 'R' + Number(val).toLocaleString('en-ZA');
+  }
+
+  function formatZARDecimal(val) {
+    return 'R' + Number(val).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function openDrawer() {
@@ -470,6 +507,7 @@
     if (id === 'classroom_pack' || id === 'grade_bundle') {
       setFormMode('school');
     }
+    saveCartToStorage();
     renderCart();
     openDrawer();
   };
@@ -478,13 +516,23 @@
     if (!cart[id]) return;
     cart[id] += delta;
     if (cart[id] <= 0) delete cart[id];
+    saveCartToStorage();
     renderCart();
   };
 
   window.removeItem = function (id) {
     delete cart[id];
+    saveCartToStorage();
     renderCart();
   };
+
+  function getCartSubtotal() {
+    let subtotal = 0;
+    Object.keys(cart).forEach(function (k) {
+      if (catalog[k] && cart[k] > 0) subtotal += catalog[k].price * cart[k];
+    });
+    return subtotal;
+  }
 
   function getCartSummaryPlain() {
     const keys = Object.keys(cart);
@@ -511,7 +559,7 @@
       if (drawerItemsEl) {
         drawerItemsEl.innerHTML =
           '<div class="drawer-empty">' +
-            '<p style="font-family:var(--font-display);font-weight:700;font-size:1.05rem;">Your quote list is empty</p>' +
+            '<p style="font-family:var(--font-display);font-weight:700;font-size:1.05rem;">Your cart is empty</p>' +
             '<p style="font-size:0.82rem;color:var(--ink-muted);margin-top:6px;">Open <strong>Packs &amp; Pricing</strong> to add Home Kits or Classroom Packs.</p>' +
           '</div>';
       }
@@ -563,8 +611,28 @@
 
     const badge = document.getElementById('cart-badge');
     const subEl = document.getElementById('drawer-subtotal');
+    const payBtn = document.getElementById('drawer-payfast-btn');
+    const freeText = document.getElementById('free-ship-text');
+    const freeFill = document.getElementById('free-ship-fill');
+
     if (badge) badge.textContent = totalCount;
     if (subEl) subEl.textContent = formatZAR(subtotal);
+    if (payBtn) payBtn.disabled = totalCount === 0;
+
+    if (freeText && freeFill) {
+      const pct = Math.min(100, Math.round((subtotal / SHIPPING_RATES.freeThreshold) * 100));
+      freeFill.style.width = pct + '%';
+      if (subtotal >= SHIPPING_RATES.freeThreshold) {
+        freeText.innerHTML = '🎉 <strong>FREE Nationwide Shipping Unlocked</strong> (Pudo or Fastway)!';
+      } else {
+        const remaining = SHIPPING_RATES.freeThreshold - subtotal;
+        freeText.innerHTML = 'Add <strong>' + formatZAR(remaining) + '</strong> more for <strong>FREE</strong> Pudo or Fastway shipping!';
+      }
+    }
+
+    if (typeof updateCheckoutTotals === 'function') {
+      updateCheckoutTotals();
+    }
   }
 
   window.proceedToQuoteForm = function () {
@@ -794,7 +862,347 @@
   });
 
   // --------------------------------------------------------------------------
-  // 7. INITIALIZE
+  // 7. PAYFAST CHECKOUT GATEWAY (BUYER CONTACT + FASTWAY/PUDO + PAYMENT METHOD)
+  // --------------------------------------------------------------------------
+  let selectedDelivery = 'pudo';
+  let selectedPaymentMethod = '';
+  let payfastMode = 'sandbox';
+
+  const checkoutModal = document.getElementById('checkout-modal');
+  const checkoutForm = document.getElementById('payfast-checkout-form');
+  const checkoutErr = document.getElementById('checkout-error');
+
+  function showCheckoutError(msg) {
+    if (!checkoutErr) return;
+    if (!msg) {
+      checkoutErr.classList.add('is-hidden');
+      checkoutErr.textContent = '';
+    } else {
+      checkoutErr.textContent = msg;
+      checkoutErr.classList.remove('is-hidden');
+      checkoutErr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  function updateCheckoutTotals() {
+    const subtotal = getCartSubtotal();
+    const isFree = subtotal >= SHIPPING_RATES.freeThreshold;
+    const shipFee = subtotal > 0 ? (isFree ? 0 : SHIPPING_RATES[selectedDelivery]) : 0;
+    const total = subtotal + shipFee;
+
+    const pudoBadge = document.getElementById('pudo-fee-badge');
+    const fastwayBadge = document.getElementById('fastway-fee-badge');
+    if (pudoBadge) {
+      pudoBadge.textContent = isFree ? 'FREE' : 'R' + SHIPPING_RATES.pudo;
+      pudoBadge.classList.toggle('is-free', isFree);
+    }
+    if (fastwayBadge) {
+      fastwayBadge.textContent = isFree ? 'FREE' : 'R' + SHIPPING_RATES.fastway;
+      fastwayBadge.classList.toggle('is-free', isFree);
+    }
+
+    const itemsBox = document.getElementById('co-items-list');
+    if (itemsBox) {
+      const keys = Object.keys(cart);
+      itemsBox.innerHTML = keys.map(function (k) {
+        const item = catalog[k];
+        return (
+          '<div class="co-item-line">' +
+            '<span><strong>' + cart[k] + '×</strong> ' + item.name + '</span>' +
+            '<strong>' + formatZARDecimal(item.price * cart[k]) + '</strong>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    const subEl = document.getElementById('co-subtotal');
+    const shipLabelEl = document.getElementById('co-ship-label');
+    const shipEl = document.getElementById('co-shipping');
+    const totalEl = document.getElementById('co-total');
+    const payBtn = document.getElementById('payfast-submit-btn');
+
+    if (subEl) subEl.textContent = formatZARDecimal(subtotal);
+    if (shipLabelEl) {
+      shipLabelEl.textContent = selectedDelivery === 'fastway'
+        ? 'Fastway Couriers Door-to-Door'
+        : 'Pudo Locker-to-Locker';
+    }
+    if (shipEl) shipEl.textContent = isFree ? 'FREE (R0.00)' : formatZARDecimal(shipFee);
+    if (totalEl) totalEl.textContent = formatZARDecimal(total);
+    if (payBtn && !payBtn.disabled) {
+      payBtn.textContent = '🔒 Pay ' + formatZARDecimal(total) + ' Securely via Payfast →';
+    }
+  }
+
+  function setDeliveryMethod(method) {
+    selectedDelivery = method === 'fastway' ? 'fastway' : 'pudo';
+    document.querySelectorAll('.courier-card').forEach(function (card) {
+      const isSelected = card.dataset.courier === selectedDelivery;
+      card.classList.toggle('is-selected', isSelected);
+      const radio = card.querySelector('input[type="radio"]');
+      if (radio) radio.checked = isSelected;
+    });
+
+    const pudoFields = document.getElementById('pudo-fields');
+    const fastwayFields = document.getElementById('fastway-fields');
+    const suburbHint = document.getElementById('suburb-req-label');
+
+    if (pudoFields) pudoFields.classList.toggle('is-hidden', selectedDelivery !== 'pudo');
+    if (fastwayFields) fastwayFields.classList.toggle('is-hidden', selectedDelivery !== 'fastway');
+    if (suburbHint) {
+      suburbHint.textContent = selectedDelivery === 'fastway' ? '*' : '(Optional for Pudo)';
+    }
+
+    updateCheckoutTotals();
+  }
+  window.setDeliveryMethod = setDeliveryMethod;
+
+  window.openCheckoutModal = function () {
+    if (Object.keys(cart).length === 0) {
+      openDrawer();
+      return;
+    }
+    closeDrawer();
+    showCheckoutError('');
+    setDeliveryMethod(selectedDelivery);
+    updateCheckoutTotals();
+    if (checkoutModal) checkoutModal.classList.remove('is-hidden');
+  };
+
+  window.closeCheckoutModal = function () {
+    if (checkoutModal) checkoutModal.classList.add('is-hidden');
+  };
+
+  // Payment method tile selection
+  const pmGrid = document.getElementById('pm-grid');
+  if (pmGrid) {
+    pmGrid.addEventListener('change', function (e) {
+      if (e.target && e.target.name === 'payment_method') {
+        selectedPaymentMethod = e.target.value || '';
+        pmGrid.querySelectorAll('.pm-tile').forEach(function (tile) {
+          const inp = tile.querySelector('input');
+          tile.classList.toggle('is-selected', Boolean(inp && inp.checked));
+        });
+      }
+    });
+  }
+
+  // Submit checkout -> Cloudflare Worker (/api/payfast/checkout) -> Signed POST to Payfast
+  if (checkoutForm) {
+    checkoutForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      showCheckoutError('');
+
+      if (Object.keys(cart).length === 0) {
+        showCheckoutError('Your cart is empty. Please add a kit first.');
+        return;
+      }
+
+      const firstName = (document.getElementById('co-first-name') || {}).value.trim();
+      const lastName = (document.getElementById('co-last-name') || {}).value.trim();
+      const email = (document.getElementById('co-email') || {}).value.trim();
+      const cell = (document.getElementById('co-cell') || {}).value.trim();
+      const company = (document.getElementById('co-company') || {}).value.trim();
+
+      const lockerName = (document.getElementById('co-locker') || {}).value.trim();
+      const street = (document.getElementById('co-street') || {}).value.trim();
+      const suburb = (document.getElementById('co-suburb') || {}).value.trim();
+      const city = (document.getElementById('co-city') || {}).value.trim();
+      const province = (document.getElementById('co-province') || {}).value;
+      const postalCode = (document.getElementById('co-postal') || {}).value.trim();
+      const instructions = (document.getElementById('co-instructions') || {}).value.trim();
+
+      if (!firstName || !lastName) {
+        showCheckoutError('Please enter your first name and last name.');
+        return;
+      }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showCheckoutError('Please enter a valid email address for your receipt and courier tracking.');
+        return;
+      }
+      if (cell.replace(/\D/g, '').length < 9) {
+        showCheckoutError('Please enter a valid South African cell / WhatsApp number (e.g. 082 123 4567).');
+        return;
+      }
+      if (selectedDelivery === 'pudo' && !lockerName) {
+        showCheckoutError('Please enter your preferred Pudo Locker name or shopping centre.');
+        return;
+      }
+      if (selectedDelivery === 'fastway' && (!street || !suburb)) {
+        showCheckoutError('Please enter your street address and suburb for Fastway door-to-door delivery.');
+        return;
+      }
+      if (!city || !province || !postalCode) {
+        showCheckoutError('Please fill in your city, province, and postal code.');
+        return;
+      }
+
+      const payBtn = document.getElementById('payfast-submit-btn');
+      const prevText = payBtn ? payBtn.textContent : '';
+      if (payBtn) {
+        payBtn.disabled = true;
+        payBtn.textContent = 'Connecting securely to Payfast...';
+      }
+
+      try {
+        const resp = await fetch('/api/payfast/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            cart: cart,
+            buyer: {
+              firstName: firstName,
+              lastName: lastName,
+              email: email,
+              cell: cell,
+              company: company
+            },
+            delivery: {
+              method: selectedDelivery,
+              lockerName: lockerName,
+              street: street,
+              suburb: suburb,
+              city: city,
+              province: province,
+              postalCode: postalCode,
+              instructions: instructions
+            },
+            paymentMethod: selectedPaymentMethod
+          })
+        });
+
+        const data = await resp.json();
+        if (!resp.ok || !data || !data.processUrl || !Array.isArray(data.fields)) {
+          throw new Error((data && data.error) ? data.error : 'Could not initialize Payfast checkout. Please try again.');
+        }
+
+        try {
+          sessionStorage.setItem('mbm_last_order', JSON.stringify({
+            reference: data.reference,
+            totalZar: data.totalZar,
+            deliveryLabel: data.deliveryLabel,
+            deliveryAddress: data.deliveryAddress,
+            email: email
+          }));
+        } catch (err) {
+          // Ignore sessionStorage restrictions
+        }
+
+        // Build and auto-submit server-signed form directly to Payfast
+        const pfForm = document.createElement('form');
+        pfForm.method = 'POST';
+        pfForm.action = data.processUrl;
+        pfForm.style.display = 'none';
+
+        data.fields.forEach(function (field) {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = field.name;
+          input.value = field.value;
+          pfForm.appendChild(input);
+        });
+
+        document.body.appendChild(pfForm);
+        pfForm.submit();
+      } catch (err) {
+        showCheckoutError(err && err.message ? err.message : 'Unable to connect to Payfast right now. Please check your connection and retry.');
+        if (payBtn) {
+          payBtn.disabled = false;
+          payBtn.textContent = prevText;
+        }
+      }
+    });
+  }
+
+  // Fetch live/sandbox gateway mode from Cloudflare Worker
+  function loadPayfastConfig() {
+    fetch('/api/payfast/config', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (cfg) {
+        if (!cfg) return;
+        payfastMode = cfg.mode === 'live' ? 'live' : 'sandbox';
+        if (cfg.shipping) {
+          SHIPPING_RATES.pudo = cfg.shipping.pudo || 60;
+          SHIPPING_RATES.fastway = cfg.shipping.fastway || 99;
+          SHIPPING_RATES.freeThreshold = cfg.shipping.freeThreshold || 1000;
+        }
+        const notice = document.getElementById('sandbox-notice');
+        if (notice) notice.classList.toggle('is-hidden', payfastMode === 'live');
+        renderCart();
+      })
+      .catch(function () {
+        // Static/offline preview fallback
+      });
+  }
+
+  // Handle Payfast return_url (?payment=success&ref=...) and cancel_url (?payment=cancelled&ref=...)
+  const statusModal = document.getElementById('payment-status-modal');
+  window.closePaymentStatus = function () {
+    if (statusModal) statusModal.classList.add('is-hidden');
+  };
+
+  function checkPaymentReturnParams() {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('payment');
+    const ref = params.get('ref') || '';
+    if (status !== 'success' && status !== 'cancelled') return;
+
+    const icon = document.getElementById('pay-status-icon');
+    const title = document.getElementById('pay-status-title');
+    const msg = document.getElementById('pay-status-msg');
+    const refEl = document.getElementById('pay-status-ref');
+    const guideBtn = document.getElementById('pay-status-guide-btn');
+    const retryBtn = document.getElementById('pay-status-retry-btn');
+
+    let lastOrder = null;
+    try {
+      lastOrder = JSON.parse(sessionStorage.getItem('mbm_last_order') || 'null');
+    } catch (e) {
+      lastOrder = null;
+    }
+
+    if (status === 'success') {
+      clearCart();
+      if (icon) { icon.textContent = '✓'; icon.classList.remove('is-cancelled'); }
+      if (title) title.textContent = 'Enkosi! Payment Received';
+      if (msg) {
+        const courierNote = lastOrder && lastOrder.deliveryLabel
+          ? ' Your ' + lastOrder.deliveryLabel + ' dispatch details have been logged and Payfast has emailed your payment receipt.'
+          : ' Payfast has confirmed your order and our Ekurhuleni team will send your courier tracking details shortly.';
+        msg.textContent = 'Thank you for supporting Mzansi Bright Minds!' + courierNote;
+      }
+      if (refEl) refEl.textContent = ref ? 'Order Ref: ' + ref : 'Confirmed via Payfast';
+      if (guideBtn) guideBtn.classList.remove('is-hidden');
+      if (retryBtn) retryBtn.classList.add('is-hidden');
+    } else {
+      if (icon) { icon.textContent = '!'; icon.classList.add('is-cancelled'); }
+      if (title) title.textContent = 'Payment Cancelled';
+      if (msg) msg.textContent = 'No money was taken and your cart is still saved. You can return to checkout anytime to choose another Payfast payment method.';
+      if (refEl) refEl.textContent = ref ? 'Reference: ' + ref : 'Cart Saved';
+      if (guideBtn) guideBtn.classList.add('is-hidden');
+      if (retryBtn) retryBtn.classList.remove('is-hidden');
+    }
+
+    if (statusModal) statusModal.classList.remove('is-hidden');
+
+    // Clean ?payment=... from address bar so page refresh doesn't re-trigger modal
+    try {
+      const cleanUrl = window.location.pathname + window.location.hash;
+      history.replaceState(null, '', cleanUrl);
+    } catch (e) {
+      // Ignore in sandboxed contexts
+    }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      closeCheckoutModal();
+      closePaymentStatus();
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // 8. INITIALIZE
   // --------------------------------------------------------------------------
   setBoxSide('front');
   renderPeek('page_03');
@@ -802,6 +1210,8 @@
   setFormMode('parent');
   renderCart();
   updateEstimator();
+  loadPayfastConfig();
+  checkPaymentReturnParams();
 
   const initialHash = window.location.hash.replace('#', '');
   switchTab(validTabs.includes(initialHash) ? initialHash : 'home', false);

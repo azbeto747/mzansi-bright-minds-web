@@ -1,0 +1,17 @@
+{
+  "name": "mzansi-bright-minds-web",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-12-01",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "PAYFAST_MODE": "sandbox",
+    "ORDERS_EMAIL": "orders@mzansibrightminds.co.za"
+  }
+}
